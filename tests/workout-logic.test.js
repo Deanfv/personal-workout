@@ -363,4 +363,104 @@ assert.ok(!/cdninstagram|scontent\.cdninstagram|youtube\.com\/embed/i.test(html)
 assert.ok(html.indexOf("startHips()") !== -1);
 assert.ok(html.indexOf('setHipsMode') !== -1);
 
+assert.strictEqual(L.suggestedWhich('Daily Mobility', true), 'C', 'Daily Mobility must not steal Suggested');
+assert.strictEqual(L.MOBILITY_STEPS.length, 5);
+assert.deepStrictEqual(L.MOBILITY_STEPS.map(function (s) { return s.id; }), ['hip_airplanes', 'squat_reach', 'couch', 'open_books', 'hip_switches']);
+assert.strictEqual(L.MOBILITY_STEPS[0].name, 'Hip airplanes');
+assert.strictEqual(L.MOBILITY_STEPS[0].dose, '2 sets of 8 rotations per side');
+assert.strictEqual(L.MOBILITY_STEPS[0].sets, 2);
+assert.ok(/soft knee/i.test(L.MOBILITY_STEPS[0].how));
+assert.ok(/hinge into a T/i.test(L.MOBILITY_STEPS[0].how));
+assert.ok(/toward the ceiling/i.test(L.MOBILITY_STEPS[0].how));
+assert.ok(/toward the floor/i.test(L.MOBILITY_STEPS[0].how));
+assert.ok(/wall or chair/i.test(L.MOBILITY_STEPS[0].how));
+assert.ok(/freestanding/i.test(L.MOBILITY_STEPS[0].how));
+assert.strictEqual(L.MOBILITY_STEPS[1].name, 'Deep squat hold with arm reach');
+assert.strictEqual(L.MOBILITY_STEPS[1].dose, '2 sets of 5 reaches per side');
+assert.ok(/shoulder width/i.test(L.MOBILITY_STEPS[1].how));
+assert.ok(/heels flat/i.test(L.MOBILITY_STEPS[1].how));
+assert.ok(/chest up/i.test(L.MOBILITY_STEPS[1].how));
+assert.ok(/upper back/i.test(L.MOBILITY_STEPS[1].how));
+assert.strictEqual(L.MOBILITY_STEPS[2].name, 'Couch stretch');
+assert.strictEqual(L.MOBILITY_STEPS[2].kind, 'hold');
+assert.strictEqual(L.MOBILITY_STEPS[2].rounds, 2);
+assert.deepStrictEqual(L.MOBILITY_STEPS[2].holdChoices, [30, 60]);
+assert.deepStrictEqual(L.MOBILITY_HOLD_CHOICES, [30, 60]);
+assert.ok(/30 to 60 seconds/i.test(L.MOBILITY_STEPS[2].dose));
+assert.strictEqual(L.MOBILITY_STEPS[3].name, 'Thoracic open books');
+assert.strictEqual(L.MOBILITY_STEPS[3].dose, '2 sets of 10 per side');
+assert.ok(/lie on your side/i.test(L.MOBILITY_STEPS[3].how));
+assert.ok(/knees bent/i.test(L.MOBILITY_STEPS[3].how));
+assert.ok(/top arm open/i.test(L.MOBILITY_STEPS[3].how));
+assert.strictEqual(L.MOBILITY_STEPS[4].name, '90/90 hip switches');
+assert.strictEqual(L.MOBILITY_STEPS[4].dose, '2 sets of 8 switches');
+assert.ok(/hips, not the hands/i.test(L.MOBILITY_STEPS[4].how));
+assert.ok(/slow and controlled/i.test(L.MOBILITY_STEPS[4].how));
+assert.ok(/few breaths per side/i.test(L.MOBILITY_STEPS[4].progressions));
+assert.ok(/fold over the front shin/i.test(L.MOBILITY_STEPS[4].progressions));
+assert.ok(/no hands/i.test(L.MOBILITY_STEPS[4].progressions));
+assert.ok(L.MOBILITY_VIDEO.indexOf('3VUP7jIzVXU') !== -1);
+assert.deepStrictEqual(L.mobilityAdvance(0), {done: false, step: 1});
+assert.deepStrictEqual(L.mobilityAdvance(3), {done: false, step: 4});
+assert.deepStrictEqual(L.mobilityAdvance(4), {done: true, step: 4});
+assert.deepStrictEqual(L.mobilityHoldAdvance(1, 0), {done: false, round: 1, side: 1});
+assert.deepStrictEqual(L.mobilityHoldAdvance(1, 1), {done: false, round: 2, side: 0});
+assert.deepStrictEqual(L.mobilityHoldAdvance(2, 0), {done: false, round: 2, side: 1});
+assert.deepStrictEqual(L.mobilityHoldAdvance(2, 1), {done: true, round: 2, side: 1});
+
+function assertPlainCopy(text, label) {
+  assert.ok(String(text).indexOf('\u2014') === -1, 'No em dash in ' + label);
+  assert.ok(!/\blanded\b/i.test(text), 'No landed in ' + label);
+  assert.ok(!/n't\b/i.test(text), 'No contraction in ' + label);
+  assert.ok(!/\b(?:it|that|there|here|what|let|you|we|they|i)'(?:s|re|ll|ve|d|m)\b/i.test(text), 'No contraction in ' + label);
+}
+function walkStrings(value, fn) {
+  if (typeof value === 'string') fn(value);
+  else if (Array.isArray(value)) value.forEach(function (v) { walkStrings(v, fn); });
+  else if (value && typeof value === 'object') Object.keys(value).forEach(function (k) { walkStrings(value[k], fn); });
+}
+walkStrings(L.MOBILITY_STEPS, function (text) { assertPlainCopy(text, 'mobility step'); });
+assertPlainCopy(L.mobilityHistoryLabel(), 'mobility label');
+
+var mobRec = L.mobilitySessionRecord({date: '2026-11-28', duration: 960, elapsed: '16 min'});
+assert.strictEqual(mobRec.id, '_mobility');
+assert.strictEqual(mobRec.type, 'mobility');
+assert.strictEqual(mobRec.name, 'Daily Mobility');
+assert.ok(L.isMobilityRecord(mobRec));
+assert.ok(!L.isLiftSession(mobRec), 'Daily Mobility must not count as a finished A/B/C session');
+assert.ok(!L.isHipsRecord(mobRec));
+assert.ok(!L.isGutcheckRecord(mobRec));
+assert.ok(!L.isPreroundRecord(mobRec));
+assert.ok(!L.isMobilityRecord(preRec));
+assert.ok(!L.isMobilityRecord(hipsRec));
+assert.ok(!L.isMobilityRecord(gutRec));
+assert.ok(!L.isLiftSession({id: '_session', type: 'mobility'}));
+
+assert.ok(html.indexOf('id="cardMobility"') !== -1);
+assert.ok(html.indexOf('id="cardPreround"') < html.indexOf('id="cardMobility"'));
+assert.ok(html.indexOf('id="cardMobility"') < html.indexOf('>Stretch<'));
+assert.ok(!/id="cardMobility"[^>]*suggested/.test(html), 'Daily Mobility must not take Charlie gold Suggested');
+assert.ok(html.indexOf('Start Daily Mobility') !== -1);
+assert.ok(html.indexOf("onclick=\"startMobility()\"") !== -1);
+assert.ok(html.indexOf('3VUP7jIzVXU') !== -1);
+var mobCard = html.slice(html.indexOf('id="cardMobility"'), html.indexOf('>Stretch<'));
+assert.ok(mobCard.indexOf('>Daily<') !== -1, 'Card is labeled daily');
+assert.ok(mobCard.indexOf('Start Daily Mobility') !== -1);
+assert.ok(mobCard.indexOf('3VUP7jIzVXU') !== -1);
+assert.ok(mobCard.indexOf('About 15 to 20 minutes') !== -1);
+assertPlainCopy(mobCard, 'mobility card');
+var startMobFn = html.slice(html.indexOf('function startMobility('), html.indexOf('function startMobility(') + 520);
+assert.ok(startMobFn.indexOf('pw_last_label') === -1, 'Daily Mobility must not become last Suggested workout');
+assert.ok(startMobFn.indexOf('beginWorkout') === -1);
+assert.ok(startMobFn.indexOf('startWarmup') === -1, 'Do not glue a stretch pulse onto Daily Mobility');
+assert.ok(startMobFn.indexOf("sessionKind = 'mobility'") !== -1);
+var holdFn = html.slice(html.indexOf('function runMobilityHold('), html.indexOf('function advanceMobilityHold('));
+assert.ok(holdFn.indexOf('runTimer(') !== -1, 'Couch stretch reuses the hold timer');
+assert.ok(html.indexOf('Start ${sec}s hold') !== -1);
+assert.ok(html.indexOf('runMobilityHold(') !== -1);
+var mobFns = html.slice(html.indexOf('function resetMobilityChecks('), html.indexOf('function toggleHipsCam('));
+assertPlainCopy(mobFns, 'mobility session copy');
+assert.ok(html.indexOf('id="cardA"') < html.indexOf('id="cardB"'));
+assert.ok(html.indexOf('>5 min<') !== -1 && html.indexOf('>12 min<') !== -1 && html.indexOf('>18 min<') !== -1);
+
 console.log('workout-logic tests passed');

@@ -197,6 +197,16 @@ button.link.hips-pattern.on{text-decoration:underline}
         <p class="small">About 5 minutes. Hips on, then go play.</p>
         <button type="button" class="secondary card-start" onclick="startPreround()">Start Pre-round</button>
       </div>
+      <div class="card" id="cardMobility" data-session="mobility">
+        <div class="row-between">
+          <h2>Daily Mobility</h2>
+          <span class="tag-mins">Daily</span>
+        </div>
+        <p class="small">5 moves. Hip airplanes, deep squat reach, couch stretch, open books, 90/90 switches.</p>
+        <p class="small">About 15 to 20 minutes. Daily, or at least 4 to 5 times a week. Slow. Breathe. Do not rush.</p>
+        <button type="button" class="secondary card-start" onclick="startMobility()">Start Daily Mobility</button>
+        <a class="small" href="https://www.youtube.com/watch?v=3VUP7jIzVXU" target="_blank" rel="noopener">Source video</a>
+      </div>
       <p class="eyebrow">Stretch</p>
       <div class="pills">
         <button type="button" class="pill" onclick="startWarmup('short')">5 min</button>
@@ -222,7 +232,7 @@ button.link.hips-pattern.on{text-decoration:underline}
   <button type="button" onclick="hidePavelNote()">Got it</button>
 </div>
 
-<script src="workout-logic.js?v=20260929a"></script>
+<script src="workout-logic.js?v=20261128a"></script>
 <script>
 const EXERCISES = [
   {id:'goblet', name:'Goblet Squat', cat:'squat',
@@ -515,6 +525,14 @@ function paintHome(){
     const btn = cardPre.querySelector('.card-start');
     if(btn) btn.classList.add('secondary');
   }
+  const cardMob = document.getElementById('cardMobility');
+  if(cardMob){
+    cardMob.classList.remove('suggested');
+    const mark = cardMob.querySelector('.suggest-mark');
+    if(mark) mark.classList.add('hidden');
+    const btn = cardMob.querySelector('.card-start');
+    if(btn) btn.classList.add('secondary');
+  }
 }
 
 function skipSelfScreen(){
@@ -796,6 +814,10 @@ let hipsPhase = 'setup';
 let hipsRound = 1;
 let hipsStep = 0;
 let preroundStep = 0;
+let mobilityIndex = 0;
+let mobilityHoldRound = 1;
+let mobilityHoldSide = 0;
+let mobilityChecks = [];
 
 const HIPS_DAILY = [
   {id:'hamstrings', name:'Activate hamstrings', secs:30,
@@ -905,12 +927,12 @@ function start300(){
 function startLast(){
   let ids = [];
   try { ids = JSON.parse(localStorage.getItem('pw_last_ids') || '[]'); } catch(e){ ids = []; }
-  if(!ids.length && currentWorkout.length && !isGutcheckSession() && sessionKind !== 'hips' && sessionKind !== 'preround') ids = currentWorkout.map(e => e.id);
+  if(!ids.length && currentWorkout.length && !isGutcheckSession() && sessionKind !== 'hips' && sessionKind !== 'preround' && sessionKind !== 'mobility') ids = currentWorkout.map(e => e.id);
   if(!ids.length){
     const prev = [];
     history.forEach(h => {
-      if(!h.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround') return;
-      if(h.type === 'hips' || PWLogic.isGutcheckRecord(h) || PWLogic.isPreroundRecord(h)) return;
+      if(!h.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround' || h.id === '_mobility') return;
+      if(h.type === 'hips' || PWLogic.isGutcheckRecord(h) || PWLogic.isPreroundRecord(h) || PWLogic.isMobilityRecord(h)) return;
       if(!prev.includes(h.id)) prev.push(h.id);
     });
     ids = prev.slice(0,8);
@@ -920,7 +942,7 @@ function startLast(){
     return;
   }
   const label = localStorage.getItem('pw_last_label') || 'Same as last';
-  if(/^Hips/.test(label) || label === '300' || /^300/.test(label) || /gutcheck/i.test(label) || label === 'Pre-round' || /^Pre-round/.test(label)){
+  if(/^Hips/.test(label) || label === '300' || /^300/.test(label) || /gutcheck/i.test(label) || label === 'Pre-round' || /^Pre-round/.test(label) || label === 'Daily Mobility' || /^Daily Mobility/.test(label)){
     alert('No last workout yet. Start A, B, or C first.');
     return;
   }
@@ -1173,6 +1195,9 @@ function abandonSession(){
   hipsMode = 'daily';
   hipsPhase = 'setup';
   preroundStep = 0;
+  mobilityIndex = 0;
+  mobilityHoldRound = 1;
+  mobilityHoldSide = 0;
   currentWorkout = [];
   document.getElementById('content').innerHTML = '';
   showHome();
@@ -1180,11 +1205,12 @@ function abandonSession(){
 
 function lastDaySets(ex){
   const rows = history.filter(h => {
-    if(!h || h.id !== ex.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround' || !h.date) return false;
+    if(!h || h.id !== ex.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround' || h.id === '_mobility' || !h.date) return false;
     if(sessionKind === 'hips') return h.type === 'hips';
     if(isGutcheckSession()) return PWLogic.isGutcheckRecord(h);
     if(sessionKind === 'preround') return PWLogic.isPreroundRecord(h);
-    return h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h);
+    if(sessionKind === 'mobility') return PWLogic.isMobilityRecord(h);
+    return h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h) && !PWLogic.isMobilityRecord(h);
   });
   if(!rows.length) return [];
   let newest = rows[0].date;
@@ -1605,6 +1631,168 @@ function showPreroundLogged(dur){
     </div>`;
 }
 
+function resetMobilityChecks(){
+  mobilityChecks = PWLogic.MOBILITY_STEPS.map(function(step){
+    const row = [];
+    const n = step.sets || 0;
+    for(let i=0;i<n;i++) row.push(false);
+    return row;
+  });
+}
+
+function startMobility(){
+  pendingAfterWarmup = null;
+  sessionKind = 'mobility';
+  mobilityIndex = 0;
+  mobilityHoldRound = 1;
+  mobilityHoldSide = 0;
+  resetMobilityChecks();
+  currentWorkout = [];
+  hideHome();
+  startWorkoutClock();
+  renderMobility();
+}
+
+function mobilityNextLabel(){
+  return mobilityIndex >= PWLogic.MOBILITY_STEPS.length - 1 ? 'Log Daily Mobility' : 'Next';
+}
+
+function renderMobility(){
+  const steps = PWLogic.MOBILITY_STEPS;
+  const step = steps[mobilityIndex] || steps[0];
+  const n = mobilityIndex + 1;
+  const video = PWLogic.MOBILITY_VIDEO;
+  const prog = step.progressions ? `<p class="small">Progressions: ${step.progressions}</p>` : '';
+  let checklist = '';
+  let actions = '';
+  if(step.kind === 'hold'){
+    const sideLabel = mobilityHoldSide === 0 ? 'This side' : 'Other side';
+    const rounds = step.rounds || 2;
+    const choices = (step.holdChoices && step.holdChoices.length) ? step.holdChoices : PWLogic.MOBILITY_HOLD_CHOICES;
+    const holdButtons = choices.map(function(sec, idx){
+      const cls = idx === 0 ? '' : ' class="secondary"';
+      return `<button type="button" id="mobHold${sec}" data-mob-hold="${sec}"${cls} onclick="runMobilityHold(${sec})">Start ${sec}s hold</button>`;
+    }).join('');
+    const jump = mobilityIndex >= steps.length - 1 ? 'Log Daily Mobility' : 'Next exercise';
+    actions = `
+      <div class="timer" id="mobtimer">${fmtTime(choices[0])}</div>
+      <div class="splitcue" id="mobCue">${sideLabel}. Round ${mobilityHoldRound} of ${rounds}.</div>
+      ${holdButtons}
+      <button type="button" class="secondary" onclick="advanceMobilityHold()">Skip this hold</button>
+      <button type="button" class="secondary" onclick="nextMobilityStep()">${jump}</button>
+    `;
+  } else {
+    const checks = mobilityChecks[mobilityIndex] || [];
+    let rows = '';
+    const count = step.sets || 0;
+    for(let i=0;i<count;i++){
+      const on = checks[i] ? ' selected' : '';
+      rows += `<div class="ex">
+        <span>Set ${i+1}. ${step.setNote || step.dose}</span>
+        <button type="button" class="setdone${on}" id="mobset${i}" onclick="toggleMobilitySet(${i})" aria-label="Set ${i+1} done">✓</button>
+      </div>`;
+    }
+    checklist = rows;
+    actions = `
+      <button type="button" onclick="nextMobilityStep()">${mobilityNextLabel()}</button>
+      <button type="button" class="secondary" onclick="nextMobilityStep()">Skip / next</button>
+    `;
+  }
+  document.getElementById('content').innerHTML = `
+    ${sessionClockHtml()}
+    <h2>Daily Mobility</h2>
+    <p class="small">About 15 to 20 minutes. Slow. Breathe. Do not rush.</p>
+    <p>Step ${n} of ${steps.length}</p>
+    <div class="card">
+      <b>${step.name}</b> <span class="small">${step.dose}</span>
+      <div class="how"><b>How to do it</b><br>${step.how}</div>
+      <div class="cue"><b>Cues:</b> ${step.cues}</div>
+      ${prog}
+      ${checklist}
+      <a class="small" href="${video}" target="_blank" rel="noopener">Source video</a>
+    </div>
+    ${actions}
+  `;
+}
+
+function toggleMobilitySet(i){
+  if(!mobilityChecks[mobilityIndex]) return;
+  mobilityChecks[mobilityIndex][i] = !mobilityChecks[mobilityIndex][i];
+  renderMobility();
+}
+
+function runMobilityHold(secs){
+  const choices = PWLogic.MOBILITY_HOLD_CHOICES;
+  if(choices.indexOf(secs) === -1) secs = choices[0];
+  document.querySelectorAll('[data-mob-hold]').forEach(function(b){ b.disabled = true; });
+  const b = document.getElementById('mobHold'+secs);
+  if(b) b.textContent = 'Holding';
+  runTimer(secs, 'mobtimer', advanceMobilityHold);
+}
+
+function advanceMobilityHold(){
+  clearWarmupTimers();
+  const step = PWLogic.MOBILITY_STEPS[mobilityIndex];
+  if(!step || step.kind !== 'hold'){
+    nextMobilityStep();
+    return;
+  }
+  const rounds = step.rounds || 2;
+  const next = PWLogic.mobilityHoldAdvance(mobilityHoldRound, mobilityHoldSide, rounds);
+  if(next.done){
+    nextMobilityStep();
+    return;
+  }
+  mobilityHoldRound = next.round;
+  mobilityHoldSide = next.side;
+  renderMobility();
+  const lab = document.getElementById('mobCue');
+  if(lab){
+    const sideLabel = mobilityHoldSide === 0 ? 'This side' : 'Other side';
+    lab.textContent = 'Switch now. ' + sideLabel + '. Round ' + mobilityHoldRound + ' of ' + rounds + '.';
+  }
+}
+
+function nextMobilityStep(){
+  clearWarmupTimers();
+  const next = PWLogic.mobilityAdvance(mobilityIndex, PWLogic.MOBILITY_STEPS.length);
+  if(next.done){
+    logMobility();
+    return;
+  }
+  mobilityIndex = next.step;
+  mobilityHoldRound = 1;
+  mobilityHoldSide = 0;
+  renderMobility();
+}
+
+function logMobility(){
+  sessionKind = 'mobility';
+  const date = new Date().toISOString().slice(0,10);
+  const secs = stopWorkoutClock();
+  const dur = fmtDuration(secs);
+  history.push(PWLogic.mobilitySessionRecord({date:date, duration:secs, elapsed:dur}));
+  try { localStorage.setItem('pw_history', JSON.stringify(history)); } catch(e){}
+  showMobilityLogged(dur);
+}
+
+function showMobilityLogged(dur){
+  stopCam();
+  currentWorkout = [];
+  sessionKind = 'lift';
+  mobilityIndex = 0;
+  mobilityHoldRound = 1;
+  mobilityHoldSide = 0;
+  showHome();
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <h2>Daily Mobility</h2>
+      <p>Logged. Stretch only. This does not start lifts.</p>
+      <p class="small">${dur ? ('Time: ' + dur) : ''}</p>
+      <a class="small" href="${PWLogic.MOBILITY_VIDEO}" target="_blank" rel="noopener">Source video</a>
+    </div>`;
+}
+
 function toggleHipsCam(btn){
   const wrap = btn && btn.parentElement;
   const vid = wrap ? wrap.querySelector('video') : null;
@@ -1809,7 +1997,7 @@ function saveSession(){
     });
   }
   history.push({date, id:'_session', name:'Full-body session', duration:secs, elapsed:dur});
-  const recent = history.filter(h => h.id !== '_session' && h.id !== '_hips' && h.id !== '_300' && h.id !== '_preround' && h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h)).slice(-12);
+  const recent = history.filter(h => h.id !== '_session' && h.id !== '_hips' && h.id !== '_300' && h.id !== '_preround' && h.id !== '_mobility' && h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h) && !PWLogic.isMobilityRecord(h)).slice(-12);
   const high = recent.filter(h => h.rpe>=8 || h.pain).length;
   localStorage.setItem('pw_history', JSON.stringify(history));
   let msg;
@@ -1837,18 +2025,19 @@ function showHistory(){
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - 30);
   const cut = cutoff.toISOString().slice(0,10);
-  const painN = history.filter(h => h.id !== '_session' && h.id !== '_hips' && h.id !== '_300' && h.id !== '_preround' && h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h) && h.pain && h.date && h.date >= cut).length;
+  const painN = history.filter(h => h.id !== '_session' && h.id !== '_hips' && h.id !== '_300' && h.id !== '_preround' && h.id !== '_mobility' && h.type !== 'hips' && !PWLogic.isGutcheckRecord(h) && !PWLogic.isPreroundRecord(h) && !PWLogic.isMobilityRecord(h) && h.pain && h.date && h.date >= cut).length;
 
   const byDate = {};
   history.forEach(h => {
     if(!h.date) return;
-    if(!byDate[h.date]) byDate[h.date] = {session:null, hips:[], lifts:[], hipsLifts:[], gutchecks:[], gutcheckLifts:[], prerounds:[]};
+    if(!byDate[h.date]) byDate[h.date] = {session:null, hips:[], lifts:[], hipsLifts:[], gutchecks:[], gutcheckLifts:[], prerounds:[], mobility:[]};
     if(PWLogic.isLiftSession(h)) byDate[h.date].session = h;
     else if(h.id === '_hips') byDate[h.date].hips.push(h);
     else if(h.type === 'hips') byDate[h.date].hipsLifts.push(h);
     else if(h.id === '_300' || (PWLogic.isGutcheckRecord(h) && (h.id === '_session' || h.id === '_300'))) byDate[h.date].gutchecks.push(h);
     else if(PWLogic.isGutcheckRecord(h)) byDate[h.date].gutcheckLifts.push(h);
     else if(PWLogic.isPreroundRecord(h)) byDate[h.date].prerounds.push(h);
+    else if(PWLogic.isMobilityRecord(h)) byDate[h.date].mobility.push(h);
     else byDate[h.date].lifts.push(h);
   });
   const dates = Object.keys(byDate).sort().reverse();
@@ -1916,12 +2105,16 @@ function showHistory(){
       if(ps.pattern) html += `<p class="small">Included Hips Pattern.</p>`;
       html += `</div>`;
     });
+    (g.mobility || []).forEach(ms => {
+      const mElapsed = ms.elapsed || fmtDuration(ms.duration||0);
+      html += `<div class="card"><b>${ms.name || 'Daily Mobility'}</b> <span class="small">${date}${mElapsed ? ' · ' + mElapsed : ''}</span></div>`;
+    });
   });
 
   html += '<h2>Trends</h2>';
   const byLiftAll = {};
   history.forEach(h => {
-    if(!h.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround' || h.type === 'hips' || PWLogic.isGutcheckRecord(h) || PWLogic.isPreroundRecord(h)) return;
+    if(!h.id || h.id === '_session' || h.id === '_hips' || h.id === '_300' || h.id === '_preround' || h.id === '_mobility' || h.type === 'hips' || PWLogic.isGutcheckRecord(h) || PWLogic.isPreroundRecord(h) || PWLogic.isMobilityRecord(h)) return;
     if(!byLiftAll[h.id]) byLiftAll[h.id] = {name:h.name, sets:[]};
     byLiftAll[h.id].sets.push(h);
   });
