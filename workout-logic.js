@@ -146,6 +146,99 @@
     return !!(h && (h.type === 'preround' || h.id === '_preround'));
   }
 
+  var MOBILITY_VIDEO = 'https://www.youtube.com/watch?v=3VUP7jIzVXU';
+  var MOBILITY_HOLD_CHOICES = [30, 60];
+  var MOBILITY_STEPS = [
+    {
+      id: 'hip_airplanes',
+      name: 'Hip airplanes',
+      dose: '2 sets of 8 rotations per side',
+      sets: 2,
+      kind: 'sets',
+      setNote: '8 rotations per side',
+      how: 'Stand on one leg with a soft knee. Hinge into a T. Rotate the hips open toward the ceiling, then closed toward the floor. Hold a wall or chair at first. Progress to freestanding.',
+      cues: 'Soft knee. Hinge into a T. Open toward the ceiling, then close toward the floor. Slow. Breathe.'
+    },
+    {
+      id: 'squat_reach',
+      name: 'Deep squat hold with arm reach',
+      dose: '2 sets of 5 reaches per side',
+      sets: 2,
+      kind: 'sets',
+      setNote: '5 reaches per side',
+      how: 'Feet about shoulder width. Toes slightly out. Heels flat. Chest up. One hand on the floor. Reach the other arm up toward the ceiling, rotating through the upper back.',
+      cues: 'Heels flat. Chest up. One hand on the floor. Reach the other arm up. Rotate through the upper back.'
+    },
+    {
+      id: 'couch',
+      name: 'Couch stretch',
+      dose: '30 to 60 seconds per side, 2 rounds',
+      kind: 'hold',
+      rounds: 2,
+      holdChoices: MOBILITY_HOLD_CHOICES,
+      how: 'Back knee on the floor, shin up on a couch or chair. Front foot flat, knee about 90 degrees. Tall chest. Tuck the tailbone and squeeze the glute on the back leg. Hold 30 to 60 seconds. Switch sides. Two rounds.',
+      cues: 'Tall chest. Tailbone tucked. Glute on. Breathe. Do not rush the hold.'
+    },
+    {
+      id: 'open_books',
+      name: 'Thoracic open books',
+      dose: '2 sets of 10 per side',
+      sets: 2,
+      kind: 'sets',
+      setNote: '10 per side',
+      how: 'Lie on your side. Knees bent. Rotate the top arm open. Keep the knees stacked. Move slow and breathe.',
+      cues: 'Side lying. Knees bent and stacked. Top arm opens. Slow.'
+    },
+    {
+      id: 'hip_switches',
+      name: '90/90 hip switches',
+      dose: '2 sets of 8 switches',
+      sets: 2,
+      kind: 'sets',
+      setNote: '8 switches',
+      how: 'Sit with both knees bent to 90 degrees. Front shin across, back shin to the side. Use the hips, not the hands, to rotate. Slow and controlled.',
+      cues: 'Hips rotate. Hands stay quiet. Slow and controlled.',
+      progressions: 'Pause a few breaths per side. Add a fold over the front shin. Or switch with no hands.'
+    }
+  ];
+
+  function isMobilityRecord(h) {
+    return !!(h && (h.type === 'mobility' || h.id === '_mobility'));
+  }
+
+  function mobilityHistoryLabel() {
+    return 'Daily Mobility';
+  }
+
+  function mobilitySessionRecord(opts) {
+    opts = opts || {};
+    return {
+      date: opts.date || '',
+      id: '_mobility',
+      type: 'mobility',
+      name: mobilityHistoryLabel(),
+      duration: opts.duration || 0,
+      elapsed: opts.elapsed || ''
+    };
+  }
+
+  function mobilityAdvance(step, nSteps) {
+    nSteps = nSteps || MOBILITY_STEPS.length;
+    var next = (step || 0) + 1;
+    if (next >= nSteps) return {done: true, step: Math.max(0, nSteps - 1)};
+    return {done: false, step: next};
+  }
+
+  function mobilityHoldAdvance(round, side, rounds) {
+    rounds = rounds || 2;
+    round = round || 1;
+    side = side || 0;
+    if (side === 0) return {done: false, round: round, side: 1};
+    var nextRound = round + 1;
+    if (nextRound > rounds) return {done: true, round: rounds, side: 1};
+    return {done: false, round: nextRound, side: 0};
+  }
+
   function preroundHistoryLabel() {
     return 'Pre-round';
   }
@@ -171,7 +264,7 @@
   }
 
   function isLiftSession(h) {
-    return !!(h && h.id === '_session' && !isHipsRecord(h) && !isGutcheckRecord(h) && !isPreroundRecord(h));
+    return !!(h && h.id === '_session' && !isHipsRecord(h) && !isGutcheckRecord(h) && !isPreroundRecord(h) && !isMobilityRecord(h));
   }
 
   function suggestedWhich(lastLabel, hasLast) {
@@ -309,6 +402,14 @@
     preroundHistoryLabel: preroundHistoryLabel,
     preroundSessionRecord: preroundSessionRecord,
     preroundAdvance: preroundAdvance,
+    MOBILITY_VIDEO: MOBILITY_VIDEO,
+    MOBILITY_HOLD_CHOICES: MOBILITY_HOLD_CHOICES,
+    MOBILITY_STEPS: MOBILITY_STEPS,
+    isMobilityRecord: isMobilityRecord,
+    mobilityHistoryLabel: mobilityHistoryLabel,
+    mobilitySessionRecord: mobilitySessionRecord,
+    mobilityAdvance: mobilityAdvance,
+    mobilityHoldAdvance: mobilityHoldAdvance,
     isLiftSession: isLiftSession,
     suggestedWhich: suggestedWhich,
     gutcheckHistoryLabel: gutcheckHistoryLabel,
